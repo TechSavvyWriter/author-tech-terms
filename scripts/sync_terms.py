@@ -169,6 +169,22 @@ def main() -> None:
         "terms": terms,
     }
 
+    # The website and DottHQ read this file live, so never replace a good list with an empty or much smaller one.
+    # Failing the run instead makes GitHub email the repo owner. (19-29 Dec 2026: a status change in ClickUp
+    # meant no term was "Published", and both sites showed no terms.)
+    before = 0
+    if output_path.exists():
+        with open(output_path, encoding="utf-8") as f:
+            before = json.load(f).get("count", 0)
+    if len(terms) < before / 2 or not terms:
+        statuses = sorted({str((t.get("status") or {}).get("status")) for t in tasks})
+        print(
+            f"ERROR: only {len(terms)} Published terms (last time: {before}), so {output_path} was left as it is. "
+            f"Statuses in ClickUp: {', '.join(statuses) or 'none'}.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output, f, indent=2, ensure_ascii=False)
